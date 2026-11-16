@@ -63,9 +63,11 @@ struct SourceAppsDetailView: View {
 					.lineLimit(2)
 					.frame(maxWidth: .infinity, alignment: .leading)
 				}
+				.duoSafeFromFold()
 				
 				Divider()
 				_infoPills(app: app)
+					.duoSafeFromFold()
 				Divider()
                 
 				if let screenshotURLs = app.screenshotURLs {
@@ -314,10 +316,8 @@ extension SourceAppsDetailView {
 							image
 								.resizable()
 								.aspectRatio(contentMode: .fit)
-								.frame(
-									maxWidth: UIScreen.main.bounds.width - 32,
-									maxHeight: 400
-								)
+								.frame(maxHeight: 400)
+								.duoContainerWidth(inset: 32)
 								.clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
 								.overlay {
 									RoundedRectangle(cornerRadius: 16, style: .continuous)

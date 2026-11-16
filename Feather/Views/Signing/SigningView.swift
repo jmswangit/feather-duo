@@ -12,6 +12,7 @@ import NimbleViews
 // MARK: - View
 struct SigningView: View {
 	@Environment(\.dismiss) var dismiss
+	@Environment(\.horizontalSizeClass) private var horizontalSizeClass
 	@StateObject private var _optionsManager = OptionsManager.shared
 	
 	@State private var _temporaryOptions: Options = OptionsManager.shared.options
@@ -29,6 +30,12 @@ struct SigningView: View {
 		sortDescriptors: [NSSortDescriptor(keyPath: \CertificatePair.date, ascending: false)],
 		animation: .snappy
 	) private var certificates: FetchedResults<CertificatePair>
+	
+	/// Regular width covers iPad, iPhone landscape Split View and the iPhone Duo
+	/// inner display. Device idiom alone cannot tell them apart.
+	private var _isRegularWidth: Bool {
+		horizontalSizeClass == .regular
+	}
 	
 	private func _selectedCert() -> CertificatePair? {
 		guard certificates.indices.contains(_temporaryCertificate) else { return nil }
@@ -61,7 +68,7 @@ struct SigningView: View {
 				VStack(spacing: 0) {
 					Spacer()
 					NBVariableBlurView()
-						.frame(height: UIDevice.current.userInterfaceIdiom == .pad ? 60 : 80)
+						.frame(height: _isRegularWidth ? 60 : 80)
 						.rotationEffect(.degrees(180))
 						.overlay {
 							Button {
@@ -71,7 +78,7 @@ struct SigningView: View {
 									.padding()
 							}
 							.buttonStyle(.plain)
-							.offset(y: UIDevice.current.userInterfaceIdiom == .pad ? -20 : -40)
+							.offset(y: _isRegularWidth ? -20 : -40)
 						}
 				}
 				.ignoresSafeArea(edges: .bottom)

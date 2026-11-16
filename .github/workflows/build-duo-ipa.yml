@@ -1,0 +1,56 @@
+name: Build IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths-ignore:
+      - '**.md'
+
+concurrency:
+  group: ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Feather (iOS 27.1 SDK)
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Select Xcode 27.1
+        run: |
+          sudo xcode-select -s /Applications/Xcode_27.1.app
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Ensure jq
+        run: command -v jq || brew install jq
+
+      - name: Build
+        run: make iphoneos
+
+      - name: Verify iPhone Duo readiness
+        run: |
+          APP=_build/Payload/Feather.app
+          PLIST="$APP/Info.plist"
+          echo "UIDeviceFamily:"
+          /usr/libexec/PlistBuddy -c "Print :UIDeviceFamily" "$PLIST"
+          echo "MinimumOSVersion:"
+          /usr/libexec/PlistBuddy -c "Print :MinimumOSVersion" "$PLIST" || true
+          echo "Multiple scenes:"
+          /usr/libexec/PlistBuddy -c "Print :UIApplicationSceneManifest:UIApplicationSupportsMultipleScenes" "$PLIST"
+          echo "Linked SDK:"
+          xcrun vtool -show-build "$APP/Feather" | grep -A2 -i "build version" || true
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Feather-Duo-ipa
+          path: packages/Feather.ipa
+          if-no-files-found: error

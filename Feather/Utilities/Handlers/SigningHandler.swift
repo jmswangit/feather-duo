@@ -92,6 +92,11 @@ final class SigningHandler: NSObject {
 			try await _locateMachosAndChangeToSDK26(for: movedAppPath)
 		}
 		
+		// Runs after the iOS 26 SDK patch so Duo wins if both are enabled.
+		if _options.experiment_duoSDKSpoof {
+			try await _locateMachosAndSpoofSDKForDuo(for: movedAppPath)
+		}
+		
 		if _options.experiment_replaceSubstrateWithEllekit {
 			try await _inject(for: movedAppPath, with: _options)
 		} else {
@@ -196,6 +201,16 @@ extension SigningHandler {
 		if options.proMotion { infoDictionary.setObject(true, forKey: "CADisableMinimumFrameDurationOnPhone" as NSCopying) }
 		if options.gameMode { infoDictionary.setObject(true, forKey: "GCSupportsGameMode" as NSCopying)}
 		if options.ipadFullscreen { infoDictionary.setObject(true, forKey: "UIRequiresFullScreen" as NSCopying) }
+		if options.duoSupport {
+			// Add iPad to the device family; a missing key means iPhone-only.
+			var families = (infoDictionary["UIDeviceFamily"] as? [Int]) ?? [1]
+			if !families.contains(2) { families.append(2) }
+			infoDictionary.setObject(families, forKey: "UIDeviceFamily" as NSCopying)
+			// Multiple scenes only matter for apps that declare a scene manifest.
+			if infoDictionary["UIApplicationSceneManifest"] != nil {
+				infoDictionary.setObject(true, forKey: "UIApplicationSupportsMultipleScenes" as NSCopying)
+			}
+		}
 		if options.removeURLScheme { infoDictionary.removeObject(forKey: "CFBundleURLTypes") }
 		
 		if options.appAppearance != .default {
@@ -401,7 +416,16 @@ extension SigningHandler {
 	
 	private func _locateMachosAndChangeToSDK26(for app: URL) async throws {
 		if let url = Bundle(url: app)?.executableURL {
-			LCPatchMachOForSDK26(app.appendingPathComponent(url.relativePath).relativePath)
+			_ = LCPatchMachOForSDK26(app.appendingPathComponent(url.relativePath).relativePath)
+		}
+	}
+	
+	/// Packs iOS 27.1 as xxxx.yy.zz (0x1B0100), matching LC_BUILD_VERSION's sdk field.
+	private func _locateMachosAndSpoofSDKForDuo(for app: URL) async throws {
+		if let url = Bundle(url: app)?.executableURL {
+			let path = app.appendingPathComponent(url.relativePath).relativePath
+			let result = LCPatchMachOForSDK(path, 0x1B0100)
+			Logger.signing.info("Duo SDK spoof: \(result as String)")
 		}
 	}
 	

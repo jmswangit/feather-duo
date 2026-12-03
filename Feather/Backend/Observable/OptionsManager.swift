@@ -109,6 +109,8 @@ struct Options: Codable, Equatable {
 	var gameMode: Bool
 	/// If app should use fullscreen (iPad mainly)
 	var ipadFullscreen: Bool
+	/// Adds iPad to `UIDeviceFamily` (and enables multiple scenes) so the app uses the iPhone Duo inner display
+	var duoSupport: Bool
 	/// If app shouldn't have URL Schemes
 	var removeURLScheme: Bool
 	/// If app should not include a `embedded.mobileprovision` (useful for JB detection)
@@ -128,6 +130,8 @@ struct Options: Codable, Equatable {
 	var experiment_disableLiquidGlass: Bool
 	/// Modifies application to use ElleKit instead of CydiaSubstrate
 	var experiment_replaceSubstrateWithEllekit: Bool
+	/// Rewrites the Mach-O SDK to iOS 27.1 so UIKit drops compat layouts (may break apps)
+	var experiment_duoSDKSpoof: Bool
 	
 	// MARK: Post Modifications
 	
@@ -161,6 +165,7 @@ struct Options: Codable, Equatable {
 		proMotion: false,
 		gameMode: false,
 		ipadFullscreen: false,
+		duoSupport: false,
 		removeURLScheme: false,
 		removeProvisioning: false,
 		changeLanguageFilesForCustomDisplayName: false,
@@ -172,6 +177,7 @@ struct Options: Codable, Equatable {
 		experiment_supportLiquidGlass: false,
 		experiment_disableLiquidGlass: false,
 		experiment_replaceSubstrateWithEllekit: false,
+		experiment_duoSDKSpoof: false,
 		
 		// MARK: Post Modifications
 		

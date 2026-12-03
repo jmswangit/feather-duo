@@ -113,6 +113,13 @@ struct SigningOptionsView: View {
 				isOn: $options.ipadFullscreen,
 				temporaryValue: temporaryOptions?.ipadFullscreen
 			)
+			
+			_toggle(
+				.localized("iPhone Duo Layout"),
+				systemImage: "rectangle.split.2x1",
+				isOn: $options.duoSupport,
+				temporaryValue: temporaryOptions?.duoSupport
+			)
 		}
 		
 		NBSection(.localized("Removal")) {
@@ -193,8 +200,15 @@ struct SigningOptionsView: View {
 				isOn: $options.experiment_supportLiquidGlass,
 				temporaryValue: temporaryOptions?.experiment_supportLiquidGlass
 			).disabled(options.experiment_disableLiquidGlass)
+			
+			_toggle(
+				.localized("Duo SDK Spoof"),
+				systemImage: "ipad.and.iphone",
+				isOn: $options.experiment_duoSDKSpoof,
+				temporaryValue: temporaryOptions?.experiment_duoSDKSpoof
+			)
 		} footer: {
-			Text(.localized("This option force converts apps to try to use the new liquid glass redesign iOS 26 introduced, this may not work for all applications due to differing frameworks."))
+			Text(.localized("This option force converts apps to try to use the new liquid glass redesign iOS 26 introduced, this may not work for all applications due to differing frameworks. Duo SDK Spoof rewrites the binary's SDK to iOS 27.1 so the app gets full-width inner-display layouts. It is experimental: apps that depend on old compatibility behaviour can crash or lay out badly. Test each app and turn it off if it misbehaves."))
 		}
 	}
 	

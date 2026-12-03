@@ -46,7 +46,7 @@ NSString *LCPatchMachOFixupARM64eSlice(const char *path) {
 	return nil;
 }
 
-static NSString *PatchMachOAtOffset(void *mapped, size_t fileSize, off_t offset, uint32_t index) {
+static NSString *PatchMachOAtOffset(void *mapped, size_t fileSize, off_t offset, uint32_t index, uint32_t sdkVersion) {
 	uint8_t *base = (uint8_t *)mapped + offset;
 	
 	if ((size_t)(offset + sizeof(struct mach_header_64)) > fileSize) {
@@ -58,33 +58,50 @@ static NSString *PatchMachOAtOffset(void *mapped, size_t fileSize, off_t offset,
 		return [NSString stringWithFormat:@"Slice %u: Unsupported or non-64-bit Mach-O", index];
 	}
 	
-	struct load_command *cmd = (struct load_command *)(base + sizeof(struct mach_header_64));
-	
-	for (uint32_t i = 0; i < header->ncmds; i++) {
-		uint8_t *cmdEnd = (uint8_t *)cmd + sizeof(struct load_command);
-		if ((size_t)(cmdEnd - (uint8_t *)mapped) > fileSize) {
-			return [NSString stringWithFormat:@"Slice %u: Load command exceeds file size", index];
-		}
-		
-		if (cmd->cmd == LC_BUILD_VERSION) {
-			struct build_version_command *bvc = (struct build_version_command *)cmd;
-			bvc->sdk = SDK_VERSION_26_0_0;
-			return [NSString stringWithFormat:@"Slice %u: Patched LC_BUILD_VERSION to SDK 26.0", index];
-		}
-		
-		cmd = (struct load_command *)((uint8_t *)cmd + cmd->cmdsize);
+	uint8_t *cmdsEnd = base + sizeof(struct mach_header_64) + header->sizeofcmds;
+	if (cmdsEnd > (uint8_t *)mapped + fileSize) {
+		return [NSString stringWithFormat:@"Slice %u: Load commands exceed file size", index];
 	}
 	
-	return [NSString stringWithFormat:@"Slice %u: LC_BUILD_VERSION not found", index];
+	uint8_t *cursor = base + sizeof(struct mach_header_64);
+	for (uint32_t i = 0; i < header->ncmds; i++) {
+		if (cursor + sizeof(struct load_command) > cmdsEnd) {
+			return [NSString stringWithFormat:@"Slice %u: Truncated load command", index];
+		}
+		struct load_command *cmd = (struct load_command *)cursor;
+		if (cmd->cmdsize < sizeof(struct load_command) || cursor + cmd->cmdsize > cmdsEnd) {
+			return [NSString stringWithFormat:@"Slice %u: Malformed load command size", index];
+		}
+		
+		// Modern toolchains: LC_BUILD_VERSION. Older ones: LC_VERSION_MIN_IPHONEOS.
+		if (cmd->cmd == LC_BUILD_VERSION && cmd->cmdsize >= sizeof(struct build_version_command)) {
+			struct build_version_command *bvc = (struct build_version_command *)cmd;
+			bvc->sdk = sdkVersion;
+			return [NSString stringWithFormat:@"Slice %u: Patched LC_BUILD_VERSION sdk to 0x%06X", index, sdkVersion];
+		}
+		if (cmd->cmd == LC_VERSION_MIN_IPHONEOS && cmd->cmdsize >= sizeof(struct version_min_command)) {
+			struct version_min_command *vmc = (struct version_min_command *)cmd;
+			vmc->sdk = sdkVersion;
+			return [NSString stringWithFormat:@"Slice %u: Patched LC_VERSION_MIN_IPHONEOS sdk to 0x%06X", index, sdkVersion];
+		}
+		
+		cursor += cmd->cmdsize;
+	}
+	
+	return [NSString stringWithFormat:@"Slice %u: no build/version load command found", index];
 }
 
-NSString *LCPatchMachOForSDK26(const char *path) {
+NSString *LCPatchMachOForSDK(const char *path, uint32_t sdkVersion) {
 	int fd = open(path, O_RDWR, 0600);
 	if(fd < 0) {
 		return [NSString stringWithFormat:@"Failed to open %s: %s", path, strerror(errno)];
 	}
 	struct stat s = {0};
 	fstat(fd, &s);
+	if (s.st_size < (off_t)sizeof(uint32_t)) {
+		close(fd);
+		return [NSString stringWithFormat:@"File too small: %s", path];
+	}
 	void *map = mmap(NULL, s.st_size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
 	if(map == MAP_FAILED) {
 		close(fd);
@@ -100,22 +117,28 @@ NSString *LCPatchMachOForSDK26(const char *path) {
 		struct fat_arch *archs = (struct fat_arch *)((uint8_t *)map + sizeof(struct fat_header));
 		
 		for (uint32_t i = 0; i < nfat; i++) {
+			if ((uint8_t *)&archs[i + 1] > (uint8_t *)map + s.st_size) break;
 			uint32_t offset = OSSwapBigToHostInt32(archs[i].offset);
-			NSString *sliceResult = PatchMachOAtOffset(map, s.st_size, offset, i);
+			NSString *sliceResult = PatchMachOAtOffset(map, s.st_size, offset, i, sdkVersion);
 			[result appendFormat:@"%@\n", sliceResult];
 		}
 	} else if (magic == MH_MAGIC_64) {
-		NSString *mainResult = PatchMachOAtOffset(map, s.st_size, 0, 0);
+		NSString *mainResult = PatchMachOAtOffset(map, s.st_size, 0, 0, sdkVersion);
 		[result appendFormat:@"%@\n", mainResult];
 	} else {
 		munmap(map, s.st_size);
 		close(fd);
-		return [NSString stringWithFormat:@"Unsupported binary format %s: %s", path, strerror(errno)];
+		return [NSString stringWithFormat:@"Unsupported binary format %s", path];
 	}
 	
+	msync(map, s.st_size, MS_SYNC);
 	munmap(map, s.st_size);
 	close(fd);
 	return result;
+}
+
+NSString *LCPatchMachOForSDK26(const char *path) {
+	return LCPatchMachOForSDK(path, SDK_VERSION_26_0_0);
 }
 
 #define CSMAGIC_EMBEDDED_SIGNATURE 0xfade0cc0

@@ -425,7 +425,7 @@ extension SigningHandler {
 		if let url = Bundle(url: app)?.executableURL {
 			let path = app.appendingPathComponent(url.relativePath).relativePath
 			let result = LCPatchMachOForSDK(path, 0x1B0100)
-			Logger.signing.info("Duo SDK spoof: \(result as String)")
+			Logger.signing.info("Duo SDK spoof: \(result ?? "")")
 		}
 	}
 	

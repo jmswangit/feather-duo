@@ -76,11 +76,18 @@ static NSString *PatchMachOAtOffset(void *mapped, size_t fileSize, off_t offset,
 		// Modern toolchains: LC_BUILD_VERSION. Older ones: LC_VERSION_MIN_IPHONEOS.
 		if (cmd->cmd == LC_BUILD_VERSION && cmd->cmdsize >= sizeof(struct build_version_command)) {
 			struct build_version_command *bvc = (struct build_version_command *)cmd;
+			// Never lower the SDK: an app built against a newer SDK keeps it.
+			if (bvc->sdk >= sdkVersion) {
+				return [NSString stringWithFormat:@"Slice %u: SDK 0x%06X already >= target, unchanged", index, bvc->sdk];
+			}
 			bvc->sdk = sdkVersion;
 			return [NSString stringWithFormat:@"Slice %u: Patched LC_BUILD_VERSION sdk to 0x%06X", index, sdkVersion];
 		}
 		if (cmd->cmd == LC_VERSION_MIN_IPHONEOS && cmd->cmdsize >= sizeof(struct version_min_command)) {
 			struct version_min_command *vmc = (struct version_min_command *)cmd;
+			if (vmc->sdk >= sdkVersion) {
+				return [NSString stringWithFormat:@"Slice %u: SDK 0x%06X already >= target, unchanged", index, vmc->sdk];
+			}
 			vmc->sdk = sdkVersion;
 			return [NSString stringWithFormat:@"Slice %u: Patched LC_VERSION_MIN_IPHONEOS sdk to 0x%06X", index, sdkVersion];
 		}

@@ -37,6 +37,13 @@ struct FeatherApp: App {
 						.padding(.top, 4)
 				}
 				.animation(.smooth, value: downloadManager.manualDownloads.description)
+				// Sign and Install from the Sources tab opens the install sheet here, over any tab.
+				.sheet(item: $downloadManager.pendingInstall) { app in
+					InstallPreviewView(app: app.base)
+						.presentationDetents([.height(200)])
+						.presentationDragIndicator(.visible)
+						.environment(\.managedObjectContext, storage.context)
+				}
 				.tint(Color(hex: _userTintColorHex))
 				.preferredColorScheme(DuoSceneWindowHelper.preferredColorScheme(from: _userInterfaceStyle))
 				.onOpenURL(perform: { url in

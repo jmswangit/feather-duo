@@ -9,6 +9,7 @@ import Foundation
 import Combine
 import UIKit.UIImpactFeedbackGenerator
 import BackgroundTasks
+import CoreData
 
 class Download: Identifiable, @unchecked Sendable {
 	@Published var progress: Double = 0.0
@@ -30,6 +31,10 @@ class Download: Identifiable, @unchecked Sendable {
 	let fileName: String
 	let onlyArchiving: Bool
 	var sourceProvenance: SourceAppProvenance?
+	/// Set by the Sign and Install button: sign and install the app once it is imported.
+	var signAndInstall = false
+	/// UUID of the imported app record, set by AppFileHandler once the package is imported.
+	var importedUUID: String?
 	
 	init(
 		id: String,
@@ -49,6 +54,8 @@ class DownloadManager: NSObject, ObservableObject {
 	static let shared = DownloadManager()
 	
 	@Published var downloads: [Download] = []
+	/// Signed app waiting for the install sheet (shown from FeatherApp, so any tab can show it).
+	@Published var pendingInstall: AnyApp?
 	
 	var manualDownloads: [Download] {
 		downloads.filter { isManualDownload($0.id) }
@@ -77,17 +84,20 @@ class DownloadManager: NSObject, ObservableObject {
 	func startDownload(
 		from url: URL,
 		id: String = UUID().uuidString,
-		sourceProvenance: SourceAppProvenance? = nil
+		sourceProvenance: SourceAppProvenance? = nil,
+		signAndInstall: Bool = false
 	) -> Download {
 		let requestHasSourceProvenance = sourceProvenance != nil
 		if let existingDownload = downloads.first(where: {
 			$0.url == url && ($0.sourceProvenance != nil) == requestHasSourceProvenance
 		}) {
+			if signAndInstall { existingDownload.signAndInstall = true }
 			resumeDownload(existingDownload)
 			return existingDownload
 		}
 		
 		let download = Download(id: id, url: url, sourceProvenance: sourceProvenance)
+		download.signAndInstall = signAndInstall
 		
 		let task = _session.downloadTask(with: url)
 		download.task = task
@@ -171,6 +181,49 @@ class DownloadManager: NSObject, ObservableObject {
 	func getDownloadTask(by task: URLSessionDownloadTask) -> Download? {
 		return downloads.first(where: { $0.task == task })
 	}
+
+	/// Sign and Install: signs an imported app with the saved signing options and the
+	/// selected certificate (the same steps as Sign in the Library), then queues the
+	/// install sheet. Called on the main thread.
+	func signAndInstallImported(uuid: String) {
+		let importedRequest: NSFetchRequest<Imported> = Imported.fetchRequest()
+		importedRequest.predicate = NSPredicate(format: "uuid == %@", uuid)
+		importedRequest.fetchLimit = 1
+		guard let imported = try? Storage.shared.context.fetch(importedRequest).first else { return }
+
+		let options = OptionsManager.shared.options
+		let certificate = Storage.shared.getCertificate(
+			for: UserDefaults.standard.integer(forKey: "feather.selectedCert")
+		)
+		guard certificate != nil || options.signingOption != .default else {
+			UIAlertController.showAlertWithOk(
+				title: .localized("No Certificate"),
+				message: .localized("Please go to settings and import a valid certificate"),
+				isCancel: true
+			)
+			return
+		}
+
+		FR.signPackageFile(imported, using: options, icon: nil, certificate: certificate) { error in
+			if let error {
+				let ok = UIAlertAction(title: .localized("Dismiss"), style: .cancel) { _ in }
+				UIAlertController.showAlert(title: "Error", message: error.localizedDescription, actions: [ok])
+				return
+			}
+
+			if options.post_deleteAppAfterSigned {
+				Storage.shared.deleteApp(for: imported)
+			}
+
+			// The app that was just signed is the newest signed record.
+			let signedRequest: NSFetchRequest<Signed> = Signed.fetchRequest()
+			signedRequest.sortDescriptors = [NSSortDescriptor(keyPath: \Signed.date, ascending: false)]
+			signedRequest.fetchLimit = 1
+			if let signed = try? Storage.shared.context.fetch(signedRequest).first {
+				self.pendingInstall = AnyApp(base: signed)
+			}
+		}
+	}
 }
 
 extension DownloadManager: URLSessionDownloadDelegate {
@@ -182,6 +235,10 @@ extension DownloadManager: URLSessionDownloadDelegate {
 				generator.notificationOccurred(.error)
 			}
 			
+			if err == nil, dl.signAndInstall, let uuid = dl.importedUUID {
+				self.signAndInstallImported(uuid: uuid)
+			}
+
 			DispatchQueue.main.async {
 				if let index = DownloadManager.shared.getDownloadIndex(by: dl.id) {
 					DownloadManager.shared.downloads.remove(at: index)

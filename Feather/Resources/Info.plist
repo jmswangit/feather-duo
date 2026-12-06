@@ -19,7 +19,7 @@
 			<string>Alternate</string>
 			<key>LSItemContentTypes</key>
 			<array>
-				<string>com.personal.FeatherDuo.ipa</string>
+				<string>thewonderofyou.Feather.ipa</string>
 				<string>com.apple.itunes.ipa</string>
 				<string>public.ipa</string>
 			</array>
@@ -35,7 +35,7 @@
 			<string>Alternate</string>
 			<key>LSItemContentTypes</key>
 			<array>
-				<string>com.personal.FeatherDuo.tipa</string>
+				<string>thewonderofyou.Feather.tipa</string>
 			</array>
 		</dict>
 	</array>
@@ -116,7 +116,7 @@
 			<key>CFBundleURLIconFile</key>
 			<string>feather_extension</string>
 			<key>CFBundleURLName</key>
-			<string>com.personal.FeatherDuo</string>
+			<string>thewonderofyou.Feather</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>featherduo</string>
@@ -157,7 +157,7 @@
 				<string>IPA</string>
 			</dict>
 			<key>UTTypeIdentifier</key>
-			<string>com.personal.FeatherDuo.ipa</string>
+			<string>thewonderofyou.Feather.ipa</string>
 			<key>UTTypeTagSpecification</key>
 			<dict>
 				<key>public.filename-extension</key>
@@ -189,7 +189,7 @@
 				<string>TIPA</string>
 			</dict>
 			<key>UTTypeIdentifier</key>
-			<string>com.personal.FeatherDuo.tipa</string>
+			<string>thewonderofyou.Feather.tipa</string>
 			<key>UTTypeTagSpecification</key>
 			<dict>
 				<key>public.filename-extension</key>

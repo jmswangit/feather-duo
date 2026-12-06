@@ -321,7 +321,7 @@ class AppDelegate: NSObject, UIApplicationDelegate {
 				config.urlCache = nil
 				return DataLoader(configuration: config)
 			}()
-			let dataCache = try? DataCache(name: "com.personal.FeatherDuo.datacache")
+			let dataCache = try? DataCache(name: "thewonderofyou.Feather.datacache")
 			let imageCache = Nuke.ImageCache()
 			dataCache?.sizeLimit = 500 * 1024 * 1024
 			imageCache.costLimit = 100 * 1024 * 1024

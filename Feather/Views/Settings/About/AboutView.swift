@@ -55,7 +55,7 @@ struct AboutView: View {
 			
 			NBSection("Feather Duo Edition") {
 				LabeledContent("Edition", value: "Personal iPhone Duo Build")
-				LabeledContent("Bundle ID", value: Bundle.main.bundleIdentifier ?? "com.personal.FeatherDuo")
+				LabeledContent("Bundle ID", value: Bundle.main.bundleIdentifier ?? "thewonderofyou.Feather")
 				LabeledContent("Active Canvas", value: duo.canvasDimensionsDescription)
 				LabeledContent("Engine Base", value: "Feather 2.9.0 + Zsign")
 			} footer: {

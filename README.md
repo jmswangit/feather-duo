@@ -43,7 +43,7 @@ A custom standalone edition of [Feather](https://github.com/claration/Feather) e
   - **Fixed iPhone Duo File Picker blank-screen / crash bug** via direct native modal presenter (`DuoDocumentPickerPresenter`).
   - **Fixed localhost install & home-bar return UI glitch** via direct native modal `DuoSafariPresenter` and `.navigationBarDrawer(displayMode: .always)` search placement.
   - **Configurable Launch Page** (defaults to **Library**; switchable in Settings).
-  - **Standalone Edition:** Bundle ID `com.personal.FeatherDuo` (installs alongside stock Feather) and custom dual-blade Liquid Glass app icon.
+  - **Standalone Edition:** Bundle ID `thewonderofyou.Feather` (same as the Duo app already in AltStore, so it replaces it in place; it cannot be installed alongside stock Feather on one device) and custom dual-blade Liquid Glass app icon.
 
 ## Building from Source
 

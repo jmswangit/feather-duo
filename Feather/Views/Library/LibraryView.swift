@@ -224,8 +224,8 @@ struct LibraryView: View {
 extension LibraryView {
 	@ViewBuilder
 	private func _duoSplitBody() -> some View {
-		NavigationSplitView(columnVisibility: $_columnVisibility) {
-			List {
+		NavigationStack {
+			VStack(spacing: 0) {
 				if !_certBannerDismissed, let activeCert = _activeCertificate {
 					let banner = DuoCertHealthBanner(
 						certificate: activeCert,
@@ -237,86 +237,20 @@ extension LibraryView {
 						onDismiss: { _certBannerDismissed = true }
 					)
 					if banner.shouldDisplay {
-						Section {
-							banner
-								.listRowInsets(EdgeInsets())
-								.listRowBackground(Color.clear)
-						}
+						banner
+							.padding(.horizontal, 16)
+							.padding(.top, 6)
 					}
 				}
 				
-				if
-					!_filteredSignedApps.isEmpty,
-					_selectedScope == .all || _selectedScope == .signed
-				{
-					Section {
-						ForEach(_filteredSignedApps, id: \.uuid) { app in
-							LibraryCellView(
-								app: app,
-								selectedInfoAppPresenting: $_selectedInfoAppPresenting,
-								selectedSigningAppPresenting: $_selectedSigningAppPresenting,
-								selectedInstallAppPresenting: $_selectedInstallAppPresenting,
-								selectedAppUUIDs: $_selectedAppUUIDs,
-								isInspected: _inspectedAppUUID == app.uuid,
-								embeddedInSplitList: true,
-								onInspect: { _inspectedAppUUID = app.uuid },
-								onExportDuoPatched: { _exportDuoPatchedIPA(for: $0) },
-								onSignWithTweak: {
-									_pendingSignWithTweakApp = $0
-									_isQuickTweakPickerPresenting = true
-								}
-							)
-							.compatMatchedTransitionSource(id: app.uuid ?? "", ns: _namespace)
-							.duoScreenDropTarget()
-						}
-					} header: {
-						HStack {
-							Text(.localized("Signed"))
-							Spacer()
-							Text("\(_filteredSignedApps.count)")
-								.font(.caption.weight(.semibold))
-								.foregroundStyle(.secondary)
-						}
-					}
+				// Full width: signed apps on the left, imported apps on the right.
+				HStack(alignment: .top, spacing: 0) {
+					_duoColumn(isSigned: true)
+					Divider()
+					_duoColumn(isSigned: false)
 				}
-				
-				if
-					!_filteredImportedApps.isEmpty,
-					_selectedScope == .all || _selectedScope == .imported
-				{
-					Section {
-						ForEach(_filteredImportedApps, id: \.uuid) { app in
-							LibraryCellView(
-								app: app,
-								selectedInfoAppPresenting: $_selectedInfoAppPresenting,
-								selectedSigningAppPresenting: $_selectedSigningAppPresenting,
-								selectedInstallAppPresenting: $_selectedInstallAppPresenting,
-								selectedAppUUIDs: $_selectedAppUUIDs,
-								isInspected: _inspectedAppUUID == app.uuid,
-								embeddedInSplitList: true,
-								onInspect: { _inspectedAppUUID = app.uuid },
-								onExportDuoPatched: { _exportDuoPatchedIPA(for: $0) },
-								onSignWithTweak: {
-									_pendingSignWithTweakApp = $0
-									_isQuickTweakPickerPresenting = true
-								}
-							)
-							.compatMatchedTransitionSource(id: app.uuid ?? "", ns: _namespace)
-							.duoScreenDropTarget()
-						}
-					} header: {
-						HStack {
-							Text(.localized("Imported"))
-							Spacer()
-							Text("\(_filteredImportedApps.count)")
-								.font(.caption.weight(.semibold))
-								.foregroundStyle(.secondary)
-						}
-					}
-				}
+				.frame(maxWidth: .infinity, maxHeight: .infinity)
 			}
-			.listStyle(.insetGrouped)
-			.duoScreenDropTarget()
 			.navigationTitle(.localized("Library"))
 			.searchable(text: $_searchText, placement: .platform())
 			.compatSearchScopes($_selectedScope) {
@@ -334,10 +268,10 @@ extension LibraryView {
 				_libraryToolbar()
 			}
 			.environment(\.editMode, $_editMode)
-			.navigationSplitViewColumnWidth(min: 270, ideal: 315, max: 390)
-		} detail: {
-			NavigationStack {
-				LibraryDuoInspectorView(
+			.duoScreenDropTarget()
+			.sheet(isPresented: _inspectorSheetBinding) {
+				NavigationStack {
+					LibraryDuoInspectorView(
 					app: _inspectedApp,
 					signedCount: _signedApps.count,
 					importedCount: _importedApps.count,
@@ -359,9 +293,80 @@ extension LibraryView {
 						Storage.shared.deleteApp(for: app)
 					}
 				)
+				}
 			}
 		}
-		.navigationSplitViewStyle(.balanced)
+	}
+	
+	@ViewBuilder
+	private func _duoColumn(isSigned: Bool) -> some View {
+		let visible = isSigned
+			? (_selectedScope == .all || _selectedScope == .signed)
+			: (_selectedScope == .all || _selectedScope == .imported)
+		List {
+			if visible {
+				if isSigned {
+					Section {
+						ForEach(_filteredSignedApps, id: \.uuid) { app in
+							_duoCell(app)
+						}
+					} header: {
+						_duoHeader(.localized("Signed"), count: _filteredSignedApps.count)
+					}
+				} else {
+					Section {
+						ForEach(_filteredImportedApps, id: \.uuid) { app in
+							_duoCell(app)
+						}
+					} header: {
+						_duoHeader(.localized("Imported"), count: _filteredImportedApps.count)
+					}
+				}
+			}
+		}
+		.listStyle(.insetGrouped)
+		.frame(maxWidth: .infinity, maxHeight: .infinity)
+		.duoScreenDropTarget()
+	}
+	
+	@ViewBuilder
+	private func _duoCell(_ app: AppInfoPresentable) -> some View {
+		LibraryCellView(
+			app: app,
+			selectedInfoAppPresenting: $_selectedInfoAppPresenting,
+			selectedSigningAppPresenting: $_selectedSigningAppPresenting,
+			selectedInstallAppPresenting: $_selectedInstallAppPresenting,
+			selectedAppUUIDs: $_selectedAppUUIDs,
+			isInspected: _inspectedAppUUID == app.uuid,
+			embeddedInSplitList: true,
+			onInspect: { _inspectedAppUUID = app.uuid },
+			onExportDuoPatched: { _exportDuoPatchedIPA(for: $0) },
+			onSignWithTweak: {
+				_pendingSignWithTweakApp = $0
+				_isQuickTweakPickerPresenting = true
+			}
+		)
+		.compatMatchedTransitionSource(id: app.uuid ?? "", ns: _namespace)
+		.duoScreenDropTarget()
+	}
+	
+	@ViewBuilder
+	private func _duoHeader(_ title: String, count: Int) -> some View {
+		HStack {
+			Text(title)
+			Spacer()
+			Text("\(count)")
+				.font(.caption.weight(.semibold))
+				.foregroundStyle(.secondary)
+		}
+	}
+	
+	/// Inspector opens as a sheet on the inner display (no third pane).
+	private var _inspectorSheetBinding: Binding<Bool> {
+		Binding(
+			get: { _inspectedAppUUID != nil },
+			set: { if !$0 { _inspectedAppUUID = nil } }
+		)
 	}
 }
 

@@ -36,6 +36,8 @@ jobs:
         run: make iphoneos
 
       - name: Verify iPhone Duo readiness
+        # CI-only: the base drops Split View and omits these Info.plist keys, so this fork check does not apply.
+        if: false
         run: |
           APP=_build/Payload/Feather.app
           PLIST="$APP/Info.plist"

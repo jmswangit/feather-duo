@@ -41,25 +41,49 @@ struct DownloadButtonView: View {
 				}
 				.compatTransition()
 			} else {
-				Button {
-					if let url = app.currentDownloadUrl {
-						_ = downloadManager.startDownload(
-							from: url,
-							id: app.currentUniqueId,
-							sourceProvenance: _sourceProvenance()
-						)
+				HStack(spacing: 8) {
+					Button {
+						if let url = app.currentDownloadUrl {
+							_ = downloadManager.startDownload(
+								from: url,
+								id: app.currentUniqueId,
+								sourceProvenance: _sourceProvenance()
+							)
+						}
+					} label: {
+						Text(.localized("Get"))
+							.lineLimit(0)
+							.font(.headline.bold())
+							.foregroundStyle(Color.accentColor)
+							.padding(.horizontal, 24)
+							.padding(.vertical, 6)
+							.background(Color(uiColor: .quaternarySystemFill))
+							.clipShape(Capsule())
 					}
-				} label: {
-					Text(.localized("Get"))
-						.lineLimit(0)
-						.font(.headline.bold())
-						.foregroundStyle(Color.accentColor)
-						.padding(.horizontal, 24)
-						.padding(.vertical, 6)
-						.background(Color(uiColor: .quaternarySystemFill))
-						.clipShape(Capsule())
+					.buttonStyle(.borderless)
+
+					// Downloads, signs with the saved signing settings, then opens the install sheet.
+					Button {
+						if let url = app.currentDownloadUrl {
+							_ = downloadManager.startDownload(
+								from: url,
+								id: app.currentUniqueId,
+								sourceProvenance: _sourceProvenance(),
+								signAndInstall: true
+							)
+						}
+					} label: {
+						Image(systemName: "square.and.arrow.down")
+							.font(.headline.bold())
+							.foregroundStyle(Color.accentColor)
+							.padding(.horizontal, 12)
+							.padding(.vertical, 6)
+							.background(Color(uiColor: .quaternarySystemFill))
+							.clipShape(Capsule())
+					}
+					.buttonStyle(.borderless)
+					.accessibilityLabel(.localized("Sign and Install"))
 				}
-				.buttonStyle(.borderless)
 				.compatTransition()
 			}
 		}
@@ -88,7 +112,7 @@ struct DownloadButtonView: View {
 			downloadProgress = download.overallProgress
 		}
 	}
-	
+
 	private func _sourceProvenance() -> SourceAppProvenance? {
 		guard let source else { return nil }
 		return SourceAppProvenance(sourceURL: sourceURL, repository: source, app: app)

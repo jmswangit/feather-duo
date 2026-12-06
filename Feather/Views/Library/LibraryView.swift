@@ -13,7 +13,8 @@ import NimbleViews
 struct LibraryView: View {
 	@StateObject var downloadManager = DownloadManager.shared
 	@StateObject var updateManager = UpdateManager.shared
-	
+	@Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
 	@State private var _selectedInfoAppPresenting: AnyApp?
 	@State private var _selectedSigningAppPresenting: AnyApp?
 	@State private var _selectedInstallAppPresenting: AnyApp?
@@ -22,17 +23,17 @@ struct LibraryView: View {
 	@State private var _alertDownloadString: String = "" // for _isDownloadingPresenting
 	@State private var _updateCheckRotation = 0.0
 	@State private var _isUpdateCheckCompleteVisible = false
-	
+
 	// MARK: Selection State
 	@State private var _selectedAppUUIDs: Set<String> = []
 	@State private var _editMode: EditMode = .inactive
-	
+
 	@State private var _searchText = ""
 	@State private var _selectedScope: Scope = .all
-	
-	
+
+
 	@Namespace private var _namespace
-	
+
 	// horror
 	private func filteredAndSortedApps<T>(from apps: FetchedResults<T>) -> [T] where T: NSManagedObject {
 		apps.filter {
@@ -40,80 +41,44 @@ struct LibraryView: View {
 				(($0.value(forKey: "name") as? String)?.localizedCaseInsensitiveContains(_searchText) ?? false)
 		}
 	}
-	
+
 	private var _filteredSignedApps: [Signed] {
 		filteredAndSortedApps(from: _signedApps)
 	}
-	
+
 	private var _filteredImportedApps: [Imported] {
 		filteredAndSortedApps(from: _importedApps)
 	}
-	
+
+	/// Regular width covers the iPhone Duo inner display (see SigningView). There the
+	/// Library shows signed apps on the left and imported apps on the right.
+	private var _isTwoColumn: Bool {
+		horizontalSizeClass == .regular
+	}
+
 	// MARK: Fetch
 	@FetchRequest(
 		entity: Signed.entity(),
 		sortDescriptors: [NSSortDescriptor(keyPath: \Signed.date, ascending: false)],
 		animation: .snappy
 	) private var _signedApps: FetchedResults<Signed>
-	
+
 	@FetchRequest(
 		entity: Imported.entity(),
 		sortDescriptors: [NSSortDescriptor(keyPath: \Imported.date, ascending: false)],
 		animation: .snappy
 	) private var _importedApps: FetchedResults<Imported>
-	
+
 	@FetchRequest(
 		entity: AltSource.entity(),
 		sortDescriptors: [NSSortDescriptor(keyPath: \AltSource.name, ascending: true)],
 		animation: .snappy
 	) private var _sources: FetchedResults<AltSource>
-	
+
 	// MARK: Body
 	var body: some View {
 		NBNavigationView(.localized("Library")) {
-			NBListAdaptable {
-				if
-					!_filteredSignedApps.isEmpty,
-					_selectedScope == .all || _selectedScope == .signed
-				{
-					NBSection(
-						.localized("Signed"),
-						secondary: _filteredSignedApps.count.description
-					) {
-						ForEach(_filteredSignedApps, id: \.uuid) { app in
-							LibraryCellView(
-								app: app,
-								selectedInfoAppPresenting: $_selectedInfoAppPresenting,
-								selectedSigningAppPresenting: $_selectedSigningAppPresenting,
-								selectedInstallAppPresenting: $_selectedInstallAppPresenting,
-								selectedAppUUIDs: $_selectedAppUUIDs
-							)
-							.compatMatchedTransitionSource(id: app.uuid ?? "", ns: _namespace)
-						}
-					}
-				}
-				
-				if
-					!_filteredImportedApps.isEmpty,
-					_selectedScope == .all || _selectedScope == .imported
-				{
-					NBSection(
-						.localized("Imported"),
-						secondary: _filteredImportedApps.count.description
-					) {
-						ForEach(_filteredImportedApps, id: \.uuid) { app in
-							LibraryCellView(
-								app: app,
-								selectedInfoAppPresenting: $_selectedInfoAppPresenting,
-								selectedSigningAppPresenting: $_selectedSigningAppPresenting,
-								selectedInstallAppPresenting: $_selectedInstallAppPresenting,
-								selectedAppUUIDs: $_selectedAppUUIDs
-							)
-							.compatMatchedTransitionSource(id: app.uuid ?? "", ns: _namespace)
-						}
-					}
-				}
-			}
+			_appList
 			.searchable(text: $_searchText, placement: .platform())
 			.compatSearchScopes($_selectedScope) {
 				ForEach(Scope.allCases, id: \.displayName) { scope in
@@ -145,7 +110,7 @@ struct LibraryView: View {
 				ToolbarItem(placement: .topBarLeading) {
 					EditButton()
 				}
-				
+
 				if _editMode.isEditing {
 					NBToolbarButton(
 						.localized("Delete"),
@@ -173,7 +138,7 @@ struct LibraryView: View {
 						.disabled(updateManager.isChecking)
 						.accessibilityLabel(.localized("Check for Updates"))
 					}
-					
+
 					NBToolbarMenu(
 						systemImage: "plus",
 						style: .icon,
@@ -202,7 +167,7 @@ struct LibraryView: View {
 					allowsMultipleSelection: true,
 					onDocumentsPicked: { urls in
 						guard !urls.isEmpty else { return }
-						
+
 						for url in urls {
 							let id = "FeatherManualDownload_\(UUID().uuidString)"
 							let dl = downloadManager.startArchive(from: url, id: id)
@@ -254,6 +219,83 @@ extension LibraryView {
 	}
 }
 
+// MARK: - Extension: View (Columns)
+extension LibraryView {
+	/// One list at compact width. At regular width, signed apps and imported apps
+	/// each get a column side by side.
+	@ViewBuilder
+	private var _appList: some View {
+		if _isTwoColumn {
+			HStack(alignment: .top, spacing: 0) {
+				NBListAdaptable {
+					_signedSection
+				}
+				.frame(maxWidth: .infinity, maxHeight: .infinity)
+
+				Divider()
+
+				NBListAdaptable {
+					_importedSection
+				}
+				.frame(maxWidth: .infinity, maxHeight: .infinity)
+			}
+		} else {
+			NBListAdaptable {
+				_signedSection
+				_importedSection
+			}
+		}
+	}
+
+	@ViewBuilder
+	private var _signedSection: some View {
+		if
+			!_filteredSignedApps.isEmpty,
+			_selectedScope == .all || _selectedScope == .signed
+		{
+			NBSection(
+				.localized("Signed"),
+				secondary: _filteredSignedApps.count.description
+			) {
+				ForEach(_filteredSignedApps, id: \.uuid) { app in
+					LibraryCellView(
+						app: app,
+						selectedInfoAppPresenting: $_selectedInfoAppPresenting,
+						selectedSigningAppPresenting: $_selectedSigningAppPresenting,
+						selectedInstallAppPresenting: $_selectedInstallAppPresenting,
+						selectedAppUUIDs: $_selectedAppUUIDs
+					)
+					.compatMatchedTransitionSource(id: app.uuid ?? "", ns: _namespace)
+				}
+			}
+		}
+	}
+
+	@ViewBuilder
+	private var _importedSection: some View {
+		if
+			!_filteredImportedApps.isEmpty,
+			_selectedScope == .all || _selectedScope == .imported
+		{
+			NBSection(
+				.localized("Imported"),
+				secondary: _filteredImportedApps.count.description
+			) {
+				ForEach(_filteredImportedApps, id: \.uuid) { app in
+					LibraryCellView(
+						app: app,
+						selectedInfoAppPresenting: $_selectedInfoAppPresenting,
+						selectedSigningAppPresenting: $_selectedSigningAppPresenting,
+						selectedInstallAppPresenting: $_selectedInstallAppPresenting,
+						selectedAppUUIDs: $_selectedAppUUIDs
+					)
+					.compatMatchedTransitionSource(id: app.uuid ?? "", ns: _namespace)
+				}
+			}
+		}
+	}
+}
+
 // MARK: - Extension: Bulk Delete
 extension LibraryView {
 	private func _bulkDeleteSelectedApps() {
@@ -261,30 +303,30 @@ extension LibraryView {
 			guard let uuid = app.uuid else { return false }
 			return _selectedAppUUIDs.contains(uuid)
 		}
-		
+
 		for app in selectedApps {
 			Storage.shared.deleteApp(for: app)
 		}
-		
+
 		_selectedAppUUIDs.removeAll()
-		
+
 		// _editMode = .inactive
 	}
-	
+
 	private func _getAllApps() -> [AppInfoPresentable] {
 		var allApps: [AppInfoPresentable] = []
-		
+
 		if _selectedScope == .all || _selectedScope == .signed {
 			allApps.append(contentsOf: _filteredSignedApps)
 		}
-		
+
 		if _selectedScope == .all || _selectedScope == .imported {
 			allApps.append(contentsOf: _filteredImportedApps)
 		}
-		
+
 		return allApps
 	}
-	
+
 	private func _checkForUpdates() async {
 		let localApps = _signedApps.map { $0 as AppInfoPresentable } + _importedApps.map { $0 as AppInfoPresentable }
 		await updateManager.checkForUpdates(
@@ -292,7 +334,7 @@ extension LibraryView {
 			localApps: localApps
 		)
 	}
-	
+
 	private func _handleUpdateCheckStateChange(_ isChecking: Bool) {
 		if isChecking {
 			_isUpdateCheckCompleteVisible = false
@@ -304,7 +346,7 @@ extension LibraryView {
 			withAnimation(.none) {
 				_updateCheckRotation = 0
 			}
-			
+
 			_isUpdateCheckCompleteVisible = true
 			Task { @MainActor in
 				try? await Task.sleep(nanoseconds: 900_000_000)
@@ -322,7 +364,7 @@ extension LibraryView {
 		case all
 		case signed
 		case imported
-		
+
 		var displayName: String {
 			switch self {
 			case .all: return .localized("All")

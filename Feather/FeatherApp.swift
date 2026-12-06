@@ -30,6 +30,13 @@ struct FeatherApp: App {
 					.transition(.move(edge: .top).combined(with: .opacity))
 			}
 			.animation(.smooth, value: downloadManager.manualDownloads.description)
+				// Sign and Install from the Sources tab opens the install sheet here, over any tab.
+				.sheet(item: $downloadManager.pendingInstall) { app in
+					InstallPreviewView(app: app.base)
+						.presentationDetents([.height(200)])
+						.presentationDragIndicator(.visible)
+						.environment(\.managedObjectContext, storage.context)
+				}
 			.onReceive(NotificationCenter.default.publisher(for: .heartbeatInvalidHost)) { _ in
 				DispatchQueue.main.async {
 					UIAlertController.showAlertWithOk(

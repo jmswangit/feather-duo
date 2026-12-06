@@ -113,7 +113,9 @@ final class AppFileHandler: NSObject, @unchecked Sendable {
 		}
 		
 		let bundle = Bundle(url: appUrl)
-		
+		// Lets Sign and Install find the imported record (see DownloadManager).
+		_download?.importedUUID = _uuid
+
 		Storage.shared.addImported(
 			uuid: _uuid,
 			source: _sourceProvenance?.sourceRepositoryURL,
